@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Журнал тренувань</title>
-<meta name="claude:search" content="Workout log in Ukrainian. It opens on a menu of large tiles. Start a session from a program or repeat an earlier one, tick off sets with weight, reps, time or distance, and a rest timer runs between them. Other tabs hold a journal by month, progress charts and records, weekly programs, an editable exercise list, and a zoomable board of all months. Plain phone notes can be pasted in and copied out. Grey translucent look, thin line icons. Also a gym diary or training tracker.">
+<meta name="tj-ver" content="d460ca6d2e8d"><meta name="robots" content="noindex"><meta name="theme-color" content="#1d1e20">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Тренування"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
-@font-face{font-family:"UAF Sans";src:url(uaf-sans.woff2) format("woff2");font-display:swap}
 :root{--z:1}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px;background:#1d1e20}
@@ -90,11 +91,17 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{f
 .dr.w2{grid-template-columns:calc(var(--z)*46px) minmax(0,1fr);align-items:start;padding-block:4px}.dr.w2 h4{margin:0;font-weight:500}.ch1.wo{background:none;border-color:transparent;padding-inline:0}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:10px 14px 14px}.cal span{min-height:calc(var(--z)*40px);border-radius:8px;padding:3px 5px;background:rgba(255,255,255,.035);line-height:1.2}.cal span.h{background:none;min-height:0;color:var(--dim)}.cal .on{background:rgba(255,255,255,.14)}.cal .td{outline:1.5px solid rgba(255,255,255,.6)}.cal .dt{margin:3px 3px 0 0}
 textarea.nota{border-color:var(--line);background:rgba(0,0,0,.2);min-height:220px;overflow:auto;resize:vertical;font-size:calc(var(--z)*16px)}
+/* вирізи екрана iPhone */
+header,main{padding-left:max(clamp(16px,4vw,40px),env(safe-area-inset-left));padding-right:max(clamp(16px,4vw,40px),env(safe-area-inset-right))}
+body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
+html.bd body{padding-bottom:0}html.bd main{padding:0}.tb{bottom:calc(12px + env(safe-area-inset-bottom))}#toast,#rest{margin-bottom:env(safe-area-inset-bottom)}
+#dlg{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
 </style></head><body>
 <header><h1><a href="#menu" id="home"></a></h1><div class="row tools"><button class="ic" data-act="sheet" data-k="data" id="b-data" aria-label="Налаштування й дані" title="Налаштування й дані"></button><button class="ic" data-act="sheet" data-k="text" id="b-text" aria-label="Розмір тексту" title="Розмір тексту"></button></div><nav id="nav"></nav></header>
 <div id="ust" role="status" hidden></div>
 <main id="app"><p class="p dim">Завантажую дані…</p></main>
 <div id="dlg" hidden></div><div id="rest" role="timer" hidden></div><div id="toast" role="status" hidden></div>
+<script src="app.js"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -154,6 +161,8 @@ const stamp=v=>{const d=new Date(v);return`${dname(iso(d))}, ${two(d.getHours())
 /* стрічка «Актуально станом на»: показуємо, коли немає зв'язку */
 let tried=false;function strip(){const e=$('#ust');if(!e)return;const n=Object.keys(Q).length,off=!APP&&(!navigator.onLine||(tried&&!live));
   e.innerHTML=off&&ready()&&lastT?`<b>Актуально станом на ${stamp(lastT)}</b><span>Немає зв’язку, показано дані з пристрою.${n?(saved?' Нові записи збережено тут, вони надійдуть у сховище після з’єднання.':' Нові записи ще не збережено: не закривайте сторінку.'):''}</span>`:'';
+  if(APP?.fresh)e.innerHTML='<b>Є нова версія застосунку</b><span>Ваші записи залишаться на місці.</span><button data-act="update">Оновити</button>';
+  else if(APP&&ready()&&S.ex&&APP.copyAge()>14)e.innerHTML='<b>Час зберегти резервну копію</b><span>Записи є лише на цьому пристрої.</span><button data-act="copy">Зберегти копію</button>';
   const hid=!e.innerHTML;if(e.hidden!==hid){e.hidden=hid;if(ui.view==='board')place()}}
 /* quiet: поле вже показує нове значення, тож сторінку не перемальовуємо, щоб не загубити дотик до сусідньої кнопки */
 function change(keys,fn,msg,quiet){keys=[...new Set(keys)];const before=keys.map(k=>[k,getDoc(k)?clone(getDoc(k)):null]);fn();undo.push(before);if(undo.length>40)undo.shift();if(quiet)seen=JSON.stringify([S,loaded]);pushAll(keys);if(quiet)sums();else render();if(msg)toast(msg,true)}
@@ -351,7 +360,7 @@ const F={
   const nw=r.out.filter(w=>!w.dup),nx=[...new Set(nw.flatMap(w=>w.items.filter(i=>!findEx(i.n)).map(i=>i.n)))];return[`Розпізнано: ${trN(r.out.length)}`,`<div>${r.out.map(w=>`<div class="l" style="grid-template-columns:minmax(0,1fr) auto"><span>${dname(w.d)} ${w.d.slice(0,4)}, ${esc(w.t||'без назви')}<br><span class="sm ${w.dup?'out':'dim'}">${w.dup?'На цю дату запис уже є, пропущу':w.items.map(i=>esc(i.n)).join('; ')}</span></span><span class="n dim">${setN(w.items.reduce((a,i)=>a+i.s.length,0))}</span></div>`).join('')||'<p class="dim">Не знайшов дати у форматі 21.12.2026 або пронумерованих вправ.</p>'}</div>${nx.length?`<div><h3>Нові вправи</h3><p class="sm dim">${nx.map(esc).join('; ')}. Групу можна змінити у вкладці «Вправи».</p></div>`:''}${r.bad.length?`<div><h3>Не розпізнано</h3><p class="sm out">${r.bad.map(esc).join('<br>')}</p><p class="sm dim">Рядки всередині тренувань збережуться в коментарі.</p></div>`:''}<div class="row"><button class="pln" data-act="impok" ${nw.length?'':'disabled'}>Додати ${trN(nw.length)}</button><button data-act="impback">Змінити текст</button></div>`]},
  txt:()=>['Текст для копіювання',`<textarea class="nota" id="txt" readonly>${esc(sh.t)}</textarea>`],
  text:()=>['Розмір тексту',`<div class="seg">${SZ.map(v=>`<button data-act="size" data-k="${v}" aria-pressed="${v===z}"><span style="font-size:${15*v}px">Аа</span><span>${Math.round(v*100)}%</span></button>`).join('')}</div><p class="sm dim">Діє на всіх сторінках. Запам’ятовується на цьому пристрої.</p>`],
- data:()=>['Налаштування й дані',`<h3>Таймер відпочинку</h3>${segB({0:1,60:1,90:1,120:1,180:1},vw().rest,'rset',k=>k==='0'?'Вимкнено':mmss(+k))}<p class="sm dim">Запускається, коли відмічаєте підхід.</p><h3>Нотатки</h3><div class="row"><button data-act="sheet" data-k="imp">${ic('paste')}Вставити з нотаток</button><button data-act="copyall">${ic('copy')}Копіювати весь журнал</button></div><h3>Файли</h3><div class="row"><button data-act="xlsx">${ic('file')}Завантажити Excel</button><button data-act="copy">${ic('file')}Зберегти копію</button><label class="fb">${ic('up')}Відновити з копії<input type="file" id="rst" accept=".json,application/json"></label></div>`],
+ data:()=>['Налаштування й дані',`<h3>Таймер відпочинку</h3>${segB({0:1,60:1,90:1,120:1,180:1},vw().rest,'rset',k=>k==='0'?'Вимкнено':mmss(+k))}<p class="sm dim">Запускається, коли відмічаєте підхід.</p><h3>Нотатки</h3><div class="row"><button data-act="sheet" data-k="imp">${ic('paste')}Вставити з нотаток</button><button data-act="copyall">${ic('copy')}Копіювати весь журнал</button></div><h3>Файли</h3><div class="row"><button data-act="xlsx">${ic('file')}Завантажити Excel</button><button data-act="copy">${ic('file')}Зберегти копію</button><label class="fb">${ic('up')}Відновити з копії<input type="file" id="rst" accept=".json,application/json"></label></div>${APP?`<p class="sm dim">Записи зберігаються лише на цьому пристрої. ${APP.offline?'Застосунок готовий працювати без інтернету. ':''}Версія ${esc(APP.version)}, нові встановлюються самі.</p>`:''}`],
  restore(){const D=sh.f;return['Відновити з копії',`<p>Файл від ${D.at?stamp(D.at):'невідомої дати'}: ${trN(Object.keys(D.docs).filter(p=>p.startsWith('months/')).reduce((a,p)=>a+(D.docs[p].list||[]).length,0))}.</p><p class="dim">Усі теперішні дані буде замінено даними з файлу.</p><div class="row"><button class="pln" data-act="putback">${ic('check')}Відновити</button><button data-act="shut">Скасувати</button></div>`]},
  board(){const v=vw();return['Налаштування BOARD',`<h3>Форма відображення</h3>${segB(MODE,v.mode,'vset',k=>`${MODE[k][0]}<br><span class="sm dim">${MODE[k][1]}</span>`,'data-p="mode"')}<h3>Період</h3>${segB(RNG,v.rng,'vset',k=>RNG[k],'data-p="rng"')}<h3>Місяців у ряду</h3>${segB({0:1,1:1,2:1,3:1,4:1},v.cols,'vset',k=>k==='0'?'Авто':k,'data-p="cols"')}<h3>Віджети</h3><div>${v.w.map(([k,on],i)=>`<div class="wl"><label class="row"><input type="checkbox" id="w-${k}" data-w="${k}" ${on?'checked':''}><span>${WG[k]}</span></label><button class="ic" data-act="wmv" data-i="${i}" data-n="-1" ${i?'':'disabled'} aria-label="Вище: ${WG[k]}">${ic('up')}</button><button class="ic" data-act="wmv" data-i="${i}" data-n="1" ${i<v.w.length-1?'':'disabled'} aria-label="Нижче: ${WG[k]}">${ic('down')}</button></div>`).join('')}</div>`]}};
 function sheet(){const d=$('#dlg'),r=sh&&F[sh.k]();if(!r){sh=null;d.hidden=true;d.innerHTML='';return}const o=d.querySelector('.sh'),y=o?.dataset.k===sh.k?o.scrollTop:0;
@@ -380,6 +389,7 @@ function render(){const ae=document.activeElement,id=ae?.id,sel=id&&ae.setSelect
   document.documentElement.classList.toggle('mnu',ui.view==='menu');document.documentElement.classList.toggle('bd',ui.view==='board'&&!!ready()&&!!S.ex);
   {const a=$('#nav [aria-current]'),n=$('#nav');if(a&&n.scrollWidth>n.clientWidth)n.scrollLeft=a.offsetLeft-n.offsetLeft-60}
   if(!ready()){app.innerHTML=`<p class="p dim">${late||'Завантажую дані…'}</p>`;return}
+  if(APP&&!S.ex){app.innerHTML=APP.install&&!APP.skip?`<section class="p"><h2>Додайте застосунок на початковий екран</h2><ol><li>Натисніть «Поділитися» в Safari.</li><li>Виберіть «На початковий екран».</li><li>Відкрийте застосунок з нової іконки, поки є інтернет.</li></ol><p class="dim">Записи завантажуйте вже там: у Safari вони зберігаються окремо.</p><button data-act="anyway" style="justify-self:start">Продовжити в браузері</button></section>`:`<section class="p"><h2>Завантажте свої записи</h2><p class="dim">Виберіть файл копії. Записи залишаться лише на цьому пристрої.</p><label class="fb pln">${ic('up')}Вибрати файл<input type="file" id="rst" accept=".json,application/json"></label><p class="sm dim" id="offl">${APP.offline?'Застосунок готовий працювати без інтернету.':'Зберігаю застосунок на пристрої. Не закривайте його кілька секунд.'}</p></section><section class="p"><h2>Або почніть з нуля</h2><button data-act="init" style="justify-self:start">Порожній журнал</button></section>`;if(sh)sheet();return}
   if(!S.ex){app.innerHTML='<section class="p"><h2>Записів ще немає</h2><p class="dim">Якщо це не ваша сторінка, записи бачить лише її власник. Якщо ваша, почніть із порожнього журналу.</p><button class="pln" data-act="init" style="justify-self:start">Почати журнал</button></section>';return}
   if(!curMs().includes(ui.month))ui.month=mk(today());
   app.innerHTML=VF[ui.view]();if(sh)sheet();
@@ -424,7 +434,7 @@ const A={undo:undoLast,
   r30(){rEnd=Math.max(rEnd,Date.now())+30000;rest()},rx(){rEnd=0;rest()},rset(b){change(['view'],()=>S.view={...vw(),rest:+b.dataset.k})},
   zi(){zoom(1.4,...mid())},zo(){zoom(1/1.4,...mid())},zf(){bt=null;place()},
   vset(b){const{p,k}=b.dataset;bt=null;change(['view'],()=>{S.view={...vw(),[p]:p==='cols'?+k:k}})},wmv(b){const i=+b.dataset.i,j=i+ +b.dataset.n;change(['view'],()=>{const v=vw();[v.w[i],v.w[j]]=[v.w[j],v.w[i]];S.view=v})},
-  copy,putback:putBack,xlsx};
+  copy,putback:putBack,xlsx,update:()=>APP.reload(),anyway(){APP.skip=1;render()}};
 function fin(id,only){rEnd=0;rest();change([mW(id)],()=>{const w=findW(id);w.items.forEach(i=>{i.s=plain(only?i.s.filter(x=>x.ok):i.s.filter(x=>filled(EX(i.ex).k,x)))});w.items=w.items.filter(i=>i.s.length);w.done=true},'Тренування завершено');scrollTo(0,0)}
 function choose(ex){const p=sh;if(p.to==='p'){sh=p.k==='exf'?p.back.back:p.back;sh.d.items.push({id:uid(),ex,n:3,note:lastIt(ex,today())?.i.note||''});return sheet()}const w=findW(ui.wid);sh=null;sheet();if(!w)return;const it=freshIt(ex,0,null,w.d);change([mk(w.d)],()=>findW(w.id).items.push(it));document.getElementById('it-'+it.id)?.scrollIntoView({block:'center'})}
 document.addEventListener('click',e=>{if(e.target.id==='dlg'){if(/^(exf|grf|prog|imp)$/.test(sh?.k))return;return A.shut()}const b=e.target.closest('[data-act]');if(b&&!b.disabled)A[b.dataset.act](b)});
@@ -453,10 +463,13 @@ let rw=0;const ro=new ResizeObserver(()=>{if(app.clientWidth!==rw){rw=app.client
 
 /* ---------- файли ---------- */
 const save=async(name,blob)=>{const dl=await claude.use('downloads');if(!dl){toast('У цьому вікні завантаження недоступне');return false}await dl.save({filename:name,data:blob});return true};
-async function copy(){try{if(!ready())return;const docs={};for(const k in PATH)if(S[k])docs[PATH[k]]=S[k];for(const m in S.months)docs['months/'+m]=S.months[m];if(await save(`Журнал тренувань, копія ${today()}.json`,new Blob([JSON.stringify({app:'trenuvannia',v:1,at:new Date().toISOString(),docs})],{type:'application/json'})))toast('Копію створено')}catch(e){if(e?.name!=='AbortError')toast('Копію не збережено')}}
+/* шрифт їде в приватній копії, бо в репозиторії застосунку його немає */
+const fontB64=async()=>{try{if(APP)return await APP.font();const r=await fetch('uaf-sans.woff2');if(!r.ok)return null;const b=await r.blob();return await new Promise(k=>{const x=new FileReader();x.onload=()=>k(x.result.split(',')[1]);x.readAsDataURL(b)})}catch{return null}};
+let fnt=null;
+async function copy(){try{if(!ready())return;const docs={};for(const k in PATH)if(S[k])docs[PATH[k]]=S[k];for(const m in S.months)docs['months/'+m]=S.months[m];if(await save(`Журнал тренувань, копія ${today()}.json`,new Blob([JSON.stringify({app:'trenuvannia',v:1,at:new Date().toISOString(),docs,...(fnt?{font:fnt}:{})})],{type:'application/json'}))){APP?.copied();strip();toast('Копію створено')}}catch(e){if(e?.name!=='AbortError')toast('Копію не збережено')}}
 async function restore(file){let d;try{d=JSON.parse(await file.text());if(d.app!=='trenuvannia'||!obj(d.docs)||!Array.isArray(d.docs['settings/exercises']?.groups)||!Array.isArray(d.docs['settings/exercises']?.list))throw 0;for(const p in d.docs)if(!obj(d.docs[p])||!(Object.values(PATH).includes(p)||(/^months\/\d{4}-\d\d$/.test(p)&&Array.isArray(d.docs[p].list))))throw 0}catch{return toast('Це не файл копії цього журналу')}sh={k:'restore',f:d};sheet()}
-function putBack(){const d=sh.f,inv=Object.fromEntries(Object.entries(PATH).map(([k,p])=>[p,k])),kk=p=>inv[p]||p.slice(7),ks=new Set([...Object.keys(PATH).filter(k=>S[k]),...Object.keys(S.months),...Object.keys(d.docs).map(kk)]);shut();ui.wid=null;change([...ks],()=>{ks.forEach(k=>setDoc(k,null));for(const p in d.docs)setDoc(kk(p),clone(d.docs[p]))},'Дані відновлено')}
-async function xlsx(){try{if(!window.XLSX)await new Promise((r,j)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=r;s.onerror=j;document.head.append(s)});
+function putBack(){const d=sh.f,inv=Object.fromEntries(Object.entries(PATH).map(([k,p])=>[p,k])),kk=p=>inv[p]||p.slice(7),ks=new Set([...Object.keys(PATH).filter(k=>S[k]),...Object.keys(S.months),...Object.keys(d.docs).map(kk)]);shut();ui.wid=null;change([...ks],()=>{ks.forEach(k=>setDoc(k,null));for(const p in d.docs)setDoc(kk(p),clone(d.docs[p]))},'Дані відновлено');if(typeof d.font==='string'){fnt=d.font;APP?.font(d.font)}}
+async function xlsx(){try{if(!window.XLSX)await new Promise((r,j)=>{const s=document.createElement('script');s.src='xlsx.full.min.js';s.onload=r;s.onerror=j;document.head.append(s)});
   const U=XLSX.utils,a=[['Дата','День','Тренування','Вправа','Група','Примітка','Підхід','Вага, кг','Повторення','Час, с','Дистанція, км']],b=[['Дата','Тренування','Підходів','Повторень','Піднято, кг','Дистанція, км','Коментар']];
   doneW().forEach(w=>{const t=tot([w]);b.push([w.d,w.t,t.sets,t.reps,t.vol,t.km||null,w.c||'']);w.items.forEach(i=>{const e=EX(i.ex);i.s.forEach((x,n)=>a.push([w.d,WD[wdOf(w.d)],w.t,e.n,GR(e.g).n,i.note||'',n+1,x.w??null,x.r??null,x.s??null,x.km??null]))})});
   const k=U.book_new(),p=U.aoa_to_sheet(b),q=U.aoa_to_sheet(a);p['!cols']=[12,24,10,10,12,14,50].map(wch=>({wch}));q['!cols']=[12,6,24,52,12,40,8,10,12,8,14].map(wch=>({wch}));U.book_append_sheet(k,p,'Тренування');U.book_append_sheet(k,q,'Підходи');
@@ -472,6 +485,8 @@ async function start(d){boot();if(d?.ui){Object.assign(ui,d.ui);draft=d.draft||{
   addEventListener('online',()=>{strip();retry()});addEventListener('offline',()=>{if(live)lastT=Date.now();keep();strip()});
   document.addEventListener('visibilitychange',()=>{if(live&&navigator.onLine)lastT=Date.now();if(document.hidden)keep();else{strip();retry()}});
   let day=today();setInterval(()=>{if(live&&navigator.onLine){lastT=Date.now();keepSoon()}retry();strip();if(day!==today()&&!typing()){day=today();render()}},60000);
+  if(APP){APP.onReady=()=>{const e=$('#offl');if(e)e.textContent='Застосунок готовий працювати без інтернету.'};APP.onFresh=strip;APP.idle=()=>!typing()&&!sh&&!rEnd&&!Object.keys(Q).length;if(APP.updated)toast('Застосунок оновлено до нової версії')}
+  fontB64().then(x=>fnt=x);
   db=window.claude?.use?await claude.use('db'):null;
   if(!db){clearTimeout(slow);return lost('Сховище даних тут недоступне. Відкрийте сторінку на claude.ai, увійшовши у свій обліковий запис.')}
   const real={},ok=k=>{if(k){real[k]=1;if(Object.keys(PATH).every(x=>real[x])&&real.months){clearTimeout(slow);live=tried=true;lastT=Date.now();retry()}else if(tried&&live)lastT=Date.now()}keepSoon();strip();arrived()};
